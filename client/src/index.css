@@ -1,6 +1,13 @@
 @import "tailwindcss";
 
-/* Class-based dark mode: <html class="dark"> होने पर dark: classes काम करेंगी */
+:root {
+  --toast-bg: #ffffff;
+  --toast-fg: #0f172a;
+}
+.dark {
+  --toast-bg: #1e293b;
+  --toast-fg: #f1f5f9;
+}
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
