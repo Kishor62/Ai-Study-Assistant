@@ -2,21 +2,25 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import pdfRoutes from "./routes/pdfRoutes.js";
+import notesRoutes from "./routes/notesRoutes.js";
+import { apiLimiter } from "./middleware/rateLimiter.js";
+import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
 
-// --- Security & parsing middleware ---
-app.use(helmet());
-app.use(
-  cors({
-    origin: CLIENT_URL, // सिर्फ हमारा frontend ही API call कर सकता है
-  }),
-);
-app.use(express.json({ limit: "1mb" })); // बहुत बड़े JSON bodies reject
+// Render जैसे hosts proxy के पीछे चलते हैं; असली user IP पाने के लिए ज़रूरी
+// (वरना rate limiter सभी users को एक ही user मानेगा)
+app.set("trust proxy", 1);
 
-// --- Routes ---
+// --- Security & parsing ---
+app.use(helmet());
+app.use(cors({ origin: CLIENT_URL }));
+app.use(express.json({ limit: "1mb" }));
+
+// --- Health check (rate limit से बाहर) ---
 app.get("/api/health", (req, res) => {
   res.json({
     status: "ok",
@@ -25,13 +29,20 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// --- 404 handler: unknown routes ---
-app.use((req, res) => {
-  res
-    .status(404)
-    .json({ error: `Route not found: ${req.method} ${req.originalUrl}` });
-});
+// --- API routes ---
+app.use("/api", apiLimiter);
+app.use("/api/pdf", pdfRoutes);
+app.use("/api/notes", notesRoutes);
+
+// --- 404 + error handler (हमेशा सबसे आखिर में) ---
+app.use(notFound);
+app.use(errorHandler);
 
 app.listen(PORT, () => {
   console.log(`✅ Server running on http://localhost:${PORT}`);
+  if (!process.env.GEMINI_API_KEY) {
+    console.warn(
+      "⚠️  GEMINI_API_KEY is missing. AI features will be unavailable.",
+    );
+  }
 });

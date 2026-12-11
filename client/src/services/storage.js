@@ -7,6 +7,8 @@ const KEYS = {
   quizResults: "asa_quiz_results",
   activities: "asa_activities",
   dailyGoal: "asa_daily_goal",
+  currentMaterial: "asa_current_material",
+  notesGenerated: 'asa_notes_generated_count',
 };
 
 const MAX_ACTIVITIES = 50;
@@ -95,4 +97,55 @@ export function getDailyGoal() {
 
 export function setDailyGoal(minutes) {
   return write(KEYS.dailyGoal, minutes);
+}
+// ---------- Current study material (Notes, Quiz, Chat तीनों इसे इस्तेमाल करेंगे) ----------
+/** Shape: { fileName, text, pages, characters, truncated, uploadedAt } */
+export function getCurrentMaterial() {
+  const material = read(KEYS.currentMaterial, null);
+  return material && typeof material.text === "string" ? material : null;
+}
+
+export function saveCurrentMaterial(material) {
+  return write(KEYS.currentMaterial, material);
+}
+
+export function clearCurrentMaterial() {
+  try {
+    localStorage.removeItem(KEYS.currentMaterial);
+  } catch {
+    // ignore
+  }
+}
+
+// ---------- Saved notes ----------
+const MAX_SAVED_NOTES = 20
+
+export function getNotesGeneratedCount() {
+  const count = read(KEYS.notesGenerated, 0)
+  return Number.isInteger(count) && count >= 0 ? count : 0
+}
+
+/** Note save करता है; सफल हो तो saved note लौटाता है, वरना null */
+export function saveNote({ fileName, mode, language, notes }) {
+  const note = {
+    id: crypto.randomUUID(),
+    fileName,
+    mode,
+    language,
+    notes,
+    createdAt: new Date().toISOString(),
+  }
+  const ok = write(KEYS.notes, [note, ...getNotes()].slice(0, MAX_SAVED_NOTES))
+  if (!ok) return null
+
+  write(KEYS.notesGenerated, getNotesGeneratedCount() + 1)
+  addActivity({ type: 'notes', title: `Generated ${mode} notes: ${notes.title}` })
+  return note
+}
+
+export function deleteNote(id) {
+  return write(
+    KEYS.notes,
+    getNotes().filter((note) => note.id !== id)
+  )
 }
