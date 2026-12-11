@@ -57,18 +57,31 @@ export async function generateStructured({
   const ai = getGeminiClient();
 
   let response;
-  try {
-    response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: {
-        systemInstruction,
-        responseMimeType: "application/json",
-        responseJsonSchema: schema,
-      },
-    });
-  } catch (err) {
-    throw toAppError(err);
+  const MAX_ATTEMPTS = 3;
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    try {
+      response = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: prompt,
+        config: {
+          systemInstruction,
+          responseMimeType: "application/json",
+          responseJsonSchema: schema,
+        },
+      });
+      break; // सफल हुआ, loop से बाहर
+    } catch (err) {
+      const retryable = err?.status === 500 || err?.status === 503;
+      if (retryable && attempt < MAX_ATTEMPTS) {
+        console.warn(
+          `Gemini ${err.status}, retrying (attempt ${attempt + 1})...`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, attempt * 2000)); // 2s, फिर 4s
+        continue;
+      }
+      throw toAppError(err);
+    }
   }
 
   const raw = response.text;

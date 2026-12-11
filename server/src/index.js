@@ -4,6 +4,7 @@ import cors from "cors";
 import helmet from "helmet";
 import pdfRoutes from "./routes/pdfRoutes.js";
 import notesRoutes from "./routes/notesRoutes.js";
+import quizRoutes from "./routes/quizRoutes.js";
 import { apiLimiter } from "./middleware/rateLimiter.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
@@ -33,6 +34,7 @@ app.get("/api/health", (req, res) => {
 app.use("/api", apiLimiter);
 app.use("/api/pdf", pdfRoutes);
 app.use("/api/notes", notesRoutes);
+app.use("/api/quiz", quizRoutes);
 
 // --- 404 + error handler (हमेशा सबसे आखिर में) ---
 app.use(notFound);
