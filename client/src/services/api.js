@@ -56,3 +56,13 @@ export async function generateNotes({ text, mode, language }) {
     timeout: 120000, // AI को समय लग सकता है
   })
 }
+
+export async function generateQuiz({ text, difficulty, count, language }) {
+  return request("/api/quiz", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    // count number ही भेजना है; backend string ("5") reject करता है
+    body: JSON.stringify({ text, difficulty, count, language }),
+    timeout: 120000, // AI को समय लग सकता है
+  })
+}

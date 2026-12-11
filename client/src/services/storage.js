@@ -61,14 +61,46 @@ export function addStudySession({ subject, minutes }) {
   return ok;
 }
 
-// ---------- Notes & quizzes (Phase 4 और 5 में इनमें data जुड़ेगा) ----------
+// ---------- Notes & quizzes ----------
 export function getNotes() {
   return readArray(KEYS.notes);
 }
 
-/** Shape: { id, score, total, difficulty, createdAt } */
+/** Shape: { id, fileName, difficulty, score, total, topicBreakdown, createdAt } */
 export function getQuizResults() {
   return readArray(KEYS.quizResults);
+}
+
+const MAX_QUIZ_RESULTS = 50;
+
+/** Quiz result save करता है; सफल हो तो saved result लौटाता है, वरना null */
+export function saveQuizResult({
+  fileName,
+  difficulty,
+  score,
+  total,
+  topicBreakdown,
+}) {
+  const result = {
+    id: crypto.randomUUID(),
+    fileName,
+    difficulty,
+    score,
+    total,
+    topicBreakdown,
+    createdAt: new Date().toISOString(),
+  };
+  const ok = write(
+    KEYS.quizResults,
+    [result, ...getQuizResults()].slice(0, MAX_QUIZ_RESULTS),
+  );
+  if (!ok) return null;
+
+  addActivity({
+    type: "quiz",
+    title: `Scored ${score}/${total} on ${fileName} (${difficulty})`,
+  });
+  return result;
 }
 
 // ---------- Activity feed ----------
