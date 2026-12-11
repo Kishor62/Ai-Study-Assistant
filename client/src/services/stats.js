@@ -4,7 +4,6 @@ import {
   getQuizResults,
   getActivities,
   getDailyGoal,
-  getNotes
 } from "./storage";
 import { todayKey } from "../utils/format";
 
@@ -30,7 +29,7 @@ export function getDashboardStats() {
     totalMinutes,
     todayMinutes,
     sessionCount: sessions.length,
-    notesCount: getNotes().length,
+    notesCount: getNotesGeneratedCount(),
     quizCount: quizzes.length,
     quizAverage,
     dailyGoal: getDailyGoal(),

@@ -9,11 +9,12 @@ import {
   MessageSquare,
   Trophy,
 } from "lucide-react";
+import RecentActivity from "../components/dashboard/RecentActivity";
 import StatCard from "../components/StatCard";
 import Card from "../components/Card";
 import DailyGoalCard from "../components/dashboard/DailyGoalCard";
 import LogStudyCard from "../components/dashboard/LogStudyCard";
-import RecentActivity from "../components/dashboard/RacentActivity";
+
 import { getDashboardStats } from "../services/stats";
 import { formatMinutes, getGreeting } from "../utils/format";
 
