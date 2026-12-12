@@ -1,14 +1,14 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ListChecks, Trophy, Upload } from "lucide-react";
+import { ArrowRight, ListChecks, Upload } from "lucide-react";
 import toast from "react-hot-toast";
-import Card from "../components/Card";
 import Button from "../components/Button";
 import EmptyState from "../components/EmptyState";
 import QuizSetup from "../components/quiz/QuizSetup";
 import QuizSkeleton from "../components/quiz/QuizSkeleton";
 import QuizProgress from "../components/quiz/QuizProgress";
 import QuizQuestion from "../components/quiz/QuizQuestion";
+import QuizResult from "../components/quiz/QuizResult";
 import { generateQuiz } from "../services/api";
 import { getCurrentMaterial, saveQuizResult } from "../services/storage";
 
@@ -34,6 +34,22 @@ function buildSummary(questions, answers) {
   return { score, topicBreakdown };
 }
 
+/**
+ * Options को फिर से shuffle करता है और correctIndex को सही option के पीछे
+ * ले जाता है, ताकि retry में भी जवाब सही रहे.
+ */
+function shuffleQuestionOptions(question) {
+  const correctOption = question.options[question.correctIndex];
+  const options = [...question.options];
+
+  for (let i = options.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+
+  return { ...question, options, correctIndex: options.indexOf(correctOption) };
+}
+
 export default function Quiz() {
   const [material] = useState(getCurrentMaterial);
 
@@ -44,8 +60,10 @@ export default function Quiz() {
 
   const [quiz, setQuiz] = useState(null);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState({}); // next task इसे mistakes review में इस्तेमाल करेगा
+  const [answers, setAnswers] = useState({});
   const [summary, setSummary] = useState(null);
+  // एक attempt का result सिर्फ एक बार save हो (double click / double save से बचाव)
+  const savedRef = useRef(false);
 
   if (!material) {
     return (
@@ -83,6 +101,7 @@ export default function Quiz() {
       setCurrentIndex(0);
       setAnswers({});
       setSummary(null);
+      savedRef.current = false;
       setStatus("playing");
     } catch (err) {
       toast.error(err.message);
@@ -101,7 +120,7 @@ export default function Quiz() {
 
   function handleNext() {
     // quiz खत्म होने के बाद दोबारा save न हो
-    if (status !== "playing" || !quiz) return;
+    if (status !== "playing" || !quiz || savedRef.current) return;
     if (answers[currentIndex] === undefined) return;
 
     const isLast = currentIndex === quiz.questions.length - 1;
@@ -112,6 +131,8 @@ export default function Quiz() {
 
     const { score, topicBreakdown } = buildSummary(quiz.questions, answers);
     const total = quiz.questions.length;
+
+    savedRef.current = true; // इस attempt का result अब सिर्फ एक बार save होगा
     const saved = saveQuizResult({
       fileName: material.fileName,
       difficulty: quiz.difficulty,
@@ -124,8 +145,22 @@ export default function Quiz() {
       toast.error("Your score could not be saved in browser storage.");
     }
 
-    setSummary({ score, total });
+    setSummary({ score, total, topicBreakdown });
     setStatus("result");
+  }
+
+  /** वही सवाल, options नए order में — कोई नई API call नहीं */
+  function handleRetry() {
+    if (!quiz) return;
+    setQuiz({
+      ...quiz,
+      questions: quiz.questions.map(shuffleQuestionOptions),
+    });
+    setCurrentIndex(0);
+    setAnswers({});
+    setSummary(null);
+    savedRef.current = false;
+    setStatus("playing");
   }
 
   function handleNewQuiz() {
@@ -134,6 +169,7 @@ export default function Quiz() {
     setCurrentIndex(0);
     setAnswers({});
     setSummary(null);
+    savedRef.current = false;
   }
 
   if (status === "loading") {
@@ -172,35 +208,17 @@ export default function Quiz() {
     );
   }
 
-  if (status === "result" && summary) {
-    const percent = Math.round((summary.score / summary.total) * 100);
-
+  if (status === "result" && summary && quiz) {
     return (
-      <Card className="mx-auto max-w-xl">
-        <div className="flex flex-col items-center py-6 text-center">
-          <div className="mb-4 rounded-2xl bg-indigo-50 p-4 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
-            <Trophy size={32} />
-          </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            You scored
-          </p>
-          <p className="mt-1 text-4xl font-bold tracking-tight">
-            {summary.score}
-            <span className="text-xl font-semibold text-slate-400">
-              /{summary.total}
-            </span>
-          </p>
-          <p className="mt-1 text-sm font-medium text-indigo-600 dark:text-indigo-400">
-            {percent}%
-          </p>
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-            A detailed review of your answers is coming in the next update.
-          </p>
-          <Button onClick={handleNewQuiz} className="mt-6 w-full sm:w-auto">
-            New quiz
-          </Button>
-        </div>
-      </Card>
+      <QuizResult
+        questions={quiz.questions}
+        answers={answers}
+        score={summary.score}
+        total={summary.total}
+        topicBreakdown={summary.topicBreakdown}
+        onRetry={handleRetry}
+        onNewQuiz={handleNewQuiz}
+      />
     );
   }
 

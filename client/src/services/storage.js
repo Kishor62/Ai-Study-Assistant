@@ -9,6 +9,9 @@ const KEYS = {
   dailyGoal: "asa_daily_goal",
   currentMaterial: "asa_current_material",
   notesGenerated: 'asa_notes_generated_count',
+  chatMessages: 'asa_chat_messages',
+  tasks: 'asa_tasks',
+  authToken: 'asa_auth_token',
 };
 
 const MAX_ACTIVITIES = 50;
@@ -111,7 +114,7 @@ export function getActivities() {
 export function addActivity({ type, title }) {
   const activity = {
     id: crypto.randomUUID(),
-    type, // 'study' | 'notes' | 'quiz' | 'planner'
+    type, // 'study' | 'notes' | 'quiz' | 'chat' | 'planner'
     title,
     createdAt: new Date().toISOString(),
   };
@@ -180,4 +183,135 @@ export function deleteNote(id) {
     KEYS.notes,
     getNotes().filter((note) => note.id !== id)
   )
+}
+
+// ---------- Study chat ----------
+const MAX_CHAT_MESSAGES = 50
+
+/** Shape: { id, role: 'user' | 'assistant', text, followUps?, createdAt } */
+export function getChatMessages() {
+  return readArray(KEYS.chatMessages)
+}
+
+/** आखिरी 50 messages ही storage में रहते हैं */
+export function saveChatMessages(messages) {
+  if (!Array.isArray(messages)) return false
+  return write(KEYS.chatMessages, messages.slice(-MAX_CHAT_MESSAGES))
+}
+
+export function clearChatMessages() {
+  try {
+    localStorage.removeItem(KEYS.chatMessages)
+    return true
+  } catch {
+    return false
+  }
+}
+
+// ---------- Study planner ----------
+const MAX_TASKS = 200
+const TASK_PRIORITIES = ['low', 'medium', 'high']
+
+/**
+ * Shape: { id, title, subject, dueDate: 'YYYY-MM-DD' (local), priority,
+ *          done, createdAt, completedAt }
+ */
+export function getTasks() {
+  return readArray(KEYS.tasks)
+}
+
+/** नया task save करता है; सफल हो तो task लौटाता है, वरना null */
+export function addTask({ title, subject, dueDate, priority }) {
+  const cleanTitle = typeof title === 'string' ? title.trim() : ''
+  const cleanSubject = typeof subject === 'string' ? subject.trim() : ''
+  if (!cleanTitle || !cleanSubject) return null
+  if (typeof dueDate !== 'string' || !dueDate) return null
+  if (!TASK_PRIORITIES.includes(priority)) return null
+
+  const task = {
+    id: crypto.randomUUID(),
+    title: cleanTitle,
+    subject: cleanSubject,
+    dueDate,
+    priority,
+    done: false,
+    createdAt: new Date().toISOString(),
+    completedAt: null,
+  }
+  const ok = write(KEYS.tasks, [task, ...getTasks()].slice(0, MAX_TASKS))
+  return ok ? task : null
+}
+
+/**
+ * सिर्फ title/subject/dueDate/priority बदलता है.
+ * done/completedAt सिर्फ toggleTask से बदलते हैं, ताकि activity सही रहे.
+ */
+export function updateTask(id, { title, subject, dueDate, priority }) {
+  let updated = null
+  const next = getTasks().map((task) => {
+    if (task.id !== id) return task
+    const cleanTitle = typeof title === 'string' ? title.trim() : task.title
+    const cleanSubject =
+      typeof subject === 'string' ? subject.trim() : task.subject
+    updated = {
+      ...task,
+      title: cleanTitle || task.title,
+      subject: cleanSubject || task.subject,
+      dueDate: typeof dueDate === 'string' && dueDate ? dueDate : task.dueDate,
+      priority: TASK_PRIORITIES.includes(priority) ? priority : task.priority,
+    }
+    return updated
+  })
+  if (!updated) return null
+  return write(KEYS.tasks, next) ? updated : null
+}
+
+export function deleteTask(id) {
+  const tasks = getTasks()
+  const next = tasks.filter((task) => task.id !== id)
+  if (next.length === tasks.length) return false
+  return write(KEYS.tasks, next)
+}
+
+/** Task का done toggle; complete होने पर activity feed में entry जुड़ती है */
+export function toggleTask(id) {
+  let updated = null
+  const next = getTasks().map((task) => {
+    if (task.id !== id) return task
+    const done = !task.done
+    updated = {
+      ...task,
+      done,
+      completedAt: done ? new Date().toISOString() : null,
+    }
+    return updated
+  })
+  if (!updated) return null
+  if (!write(KEYS.tasks, next)) return null
+
+  if (updated.done) {
+    addActivity({ type: 'planner', title: `Completed: ${updated.title}` })
+  }
+  return updated
+}
+
+// ---------- Auth token ----------
+// Token localStorage में ही रहता है (study data की तरह), server पर नहीं.
+export function getAuthToken() {
+  const token = read(KEYS.authToken, null)
+  return typeof token === 'string' && token ? token : null
+}
+
+export function saveAuthToken(token) {
+  if (typeof token !== 'string' || !token) return false
+  return write(KEYS.authToken, token)
+}
+
+export function clearAuthToken() {
+  try {
+    localStorage.removeItem(KEYS.authToken)
+    return true
+  } catch {
+    return false
+  }
 }

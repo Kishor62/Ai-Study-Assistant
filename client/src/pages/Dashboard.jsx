@@ -14,7 +14,9 @@ import StatCard from "../components/StatCard";
 import Card from "../components/Card";
 import DailyGoalCard from "../components/dashboard/DailyGoalCard";
 import LogStudyCard from "../components/dashboard/LogStudyCard";
+import TodayTasksCard from "../components/dashboard/TodayTasksCard";
 
+import { useAuth } from "../context/AuthContext";
 import { getDashboardStats } from "../services/stats";
 import { formatMinutes, getGreeting } from "../utils/format";
 
@@ -25,8 +27,12 @@ const quickActions = [
 ];
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const [stats, setStats] = useState(getDashboardStats);
   const refresh = () => setStats(getDashboardStats());
+
+  // Signed in हो तो पहले नाम से बुलाओ
+  const firstName = (user?.name ?? "").trim().split(/\s+/)[0] ?? "";
 
   const today = new Date().toLocaleDateString("en-IN", {
     weekday: "long",
@@ -40,7 +46,8 @@ export default function Dashboard() {
       {/* Greeting */}
       <div>
         <h2 className="text-2xl font-bold tracking-tight">
-          {getGreeting()} 👋
+          {getGreeting()}
+          {firstName ? `, ${firstName}` : ""} 👋
         </h2>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           {today}
@@ -92,6 +99,9 @@ export default function Dashboard() {
         />
         <LogStudyCard onUpdate={refresh} />
       </div>
+
+      {/* Today's tasks */}
+      <TodayTasksCard />
 
       {/* Activity + Quick actions */}
       <div className="grid gap-6 lg:grid-cols-3">

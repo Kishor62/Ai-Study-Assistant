@@ -4,6 +4,7 @@ import {
   Clock,
   FileText,
   ListChecks,
+  MessageSquare,
 } from "lucide-react";
 import Card from "../Card";
 import { timeAgo } from "../../utils/format";
@@ -13,6 +14,7 @@ const typeIcons = {
   notes: FileText,
   quiz: ListChecks,
   planner: CalendarCheck,
+  chat: MessageSquare,
 };
 
 export default function RecentActivity({ activities }) {

@@ -1,8 +1,11 @@
 import { NavLink } from "react-router-dom";
 import { BookOpen, X } from "lucide-react";
 import { navItems } from "../config/navigation";
+import { useAuth } from "../context/AuthContext";
 
 export default function Sidebar({ isOpen, onClose }) {
+  const { user } = useAuth();
+
   return (
     <>
       {/* Mobile पर sidebar खुला हो तो पीछे dark overlay; click करने पर बंद */}
@@ -60,7 +63,9 @@ export default function Sidebar({ isOpen, onClose }) {
 
         {/* Honest label: data कहाँ save होता है */}
         <div className="border-t border-slate-200 p-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-          Your data is saved locally in this browser.
+          {user
+            ? `Signed in as ${user.name}. Your study data is still saved locally in this browser.`
+            : "Your data is saved locally in this browser."}
         </div>
       </aside>
     </>

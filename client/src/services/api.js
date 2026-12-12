@@ -1,3 +1,5 @@
+import { getAuthToken } from "./storage";
+
 export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 /**
@@ -5,10 +7,16 @@ export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
  * server के { error } messages एक ही जगह handle होते हैं.
  */
 async function request(path, { timeout = 90000, ...options } = {}) {
+  const token = getAuthToken();
+  const headers = { ...(options.headers ?? {}) };
+  // Signed in हो तो हर request के साथ token जाता है
+  if (token && !headers.Authorization) headers.Authorization = `Bearer ${token}`;
+
   let res;
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...options,
+      headers,
       signal: AbortSignal.timeout(timeout),
     });
   } catch (err) {
@@ -28,7 +36,12 @@ async function request(path, { timeout = 90000, ...options } = {}) {
   }
 
   if (!res.ok) {
-    throw new Error(data?.error || `Request failed with status ${res.status}.`);
+    const error = new Error(
+      data?.error || `Request failed with status ${res.status}.`,
+    );
+    // 401 (token गलत) और 429/503 अलग पहचानने के लिए
+    error.status = res.status;
+    throw error;
   }
   return data;
 }
@@ -57,6 +70,22 @@ export async function generateNotes({ text, mode, language }) {
   })
 }
 
+export async function sendChatMessage({ message, history, material, mode, language }) {
+  return request("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    // backend सिर्फ आखिरी 10 messages लेता है, इसलिए वही भेजो
+    body: JSON.stringify({
+      message,
+      history: (history ?? []).slice(-10),
+      material,
+      mode,
+      language,
+    }),
+    timeout: 120000, // AI को समय लग सकता है
+  })
+}
+
 export async function generateQuiz({ text, difficulty, count, language }) {
   return request("/api/quiz", {
     method: "POST",
@@ -64,5 +93,41 @@ export async function generateQuiz({ text, difficulty, count, language }) {
     // count number ही भेजना है; backend string ("5") reject करता है
     body: JSON.stringify({ text, difficulty, count, language }),
     timeout: 120000, // AI को समय लग सकता है
+  })
+}
+// ---------- Auth ----------
+export async function signup({ name, email, password }) {
+  return request("/api/auth/signup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, email, password }),
+    timeout: 60000, // bcrypt cost 12 थोड़ा समय लेता है
+  })
+}
+
+export async function login({ email, password }) {
+  return request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+    timeout: 60000,
+  })
+}
+
+export async function googleLogin(credential) {
+  return request("/api/auth/google", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ credential }),
+    timeout: 60000,
+  })
+}
+
+export async function fetchMe(token) {
+  const bearer = token || getAuthToken()
+  return request("/api/auth/me", {
+    method: "GET",
+    headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
+    timeout: 60000,
   })
 }

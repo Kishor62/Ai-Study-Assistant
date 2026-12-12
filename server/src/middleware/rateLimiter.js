@@ -28,3 +28,12 @@ export const aiLimiter = rateLimit({
   limit: 30,
   message: { error: 'You have made many AI requests. Please wait a few minutes and try again.' },
 })
+// Auth routes: brute force और password guessing से बचाव
+export const authLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 10,
+  message: {
+    error: "Too many sign-in attempts. Please wait 15 minutes and try again.",
+  },
+})

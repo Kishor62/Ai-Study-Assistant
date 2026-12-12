@@ -5,20 +5,26 @@ import helmet from "helmet";
 import pdfRoutes from "./routes/pdfRoutes.js";
 import notesRoutes from "./routes/notesRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
+import chatRoutes from "./routes/chatRoutes.js";
+import authRoutes from "./routes/authRoutes.js";
 import { apiLimiter } from "./middleware/rateLimiter.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
+import { connectDB } from "./config/db.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
 
-// Render जैसे hosts proxy के पीछे चलते हैं; असली user IP पाने के लिए ज़रूरी
-// (वरना rate limiter सभी users को एक ही user मानेगा)
+// Comma से अलग कई URLs: "http://localhost:5173,https://my-app.vercel.app"
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 app.set("trust proxy", 1);
 
 // --- Security & parsing ---
 app.use(helmet());
-app.use(cors({ origin: CLIENT_URL }));
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit: "1mb" }));
 
 // --- Health check (rate limit से बाहर) ---
@@ -35,16 +41,25 @@ app.use("/api", apiLimiter);
 app.use("/api/pdf", pdfRoutes);
 app.use("/api/notes", notesRoutes);
 app.use("/api/quiz", quizRoutes);
+app.use("/api/chat", chatRoutes);
+app.use("/api/auth", authRoutes);
 
 // --- 404 + error handler (हमेशा सबसे आखिर में) ---
 app.use(notFound);
 app.use(errorHandler);
 
-app.listen(PORT, () => {
-  console.log(`✅ Server running on http://localhost:${PORT}`);
-  if (!process.env.GEMINI_API_KEY) {
-    console.warn(
-      "⚠️  GEMINI_API_KEY is missing. AI features will be unavailable.",
-    );
-  }
-});
+async function start() {
+  // DB न हो तो भी server चलता रहेगा; सिर्फ /api/auth 503 देंगे
+  await connectDB();
+
+  app.listen(PORT, () => {
+    console.log(`✅ Server running on http://localhost:${PORT}`);
+    if (!process.env.GEMINI_API_KEY) {
+      console.warn(
+        "⚠️  GEMINI_API_KEY is missing. AI features will be unavailable.",
+      );
+    }
+  });
+}
+
+start();
